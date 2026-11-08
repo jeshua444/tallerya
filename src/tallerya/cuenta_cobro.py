@@ -1,6 +1,7 @@
 """HU-06: generar la cuenta de cobro de una orden de servicio.
 
 Implementa el contrato descrito en la sección «Funcionalidad de la semana 5» del README.
+Los valores se manejan en pesos colombianos enteros (int) para evitar errores de redondeo.
 """
 
 import re
@@ -8,6 +9,15 @@ from dataclasses import dataclass
 
 TIPO_REPUESTO = "repuesto"
 TIPO_MANO_OBRA = "mano_obra"
+TIPOS_VALIDOS = (TIPO_REPUESTO, TIPO_MANO_OBRA)
+
+PATRON_CODIGO_ORDEN = re.compile(r"OS-\d{4}")
+
+MSG_CODIGO_INVALIDO = "El código de la orden debe tener el formato OS-0000"
+MSG_ORDEN_SIN_ITEMS = "La orden no tiene ítems para cobrar"
+MSG_CANTIDAD_INVALIDA = "La cantidad debe ser mayor que cero"
+MSG_VALOR_NEGATIVO = "El valor unitario no puede ser negativo"
+MSG_TIPO_INVALIDO = "Tipo de ítem no válido: {tipo}"
 
 
 class OrdenSinItemsError(ValueError):
@@ -24,6 +34,8 @@ class CodigoOrdenInvalidoError(ValueError):
 
 @dataclass(frozen=True)
 class ItemOrden:
+    """Repuesto o mano de obra registrado en una orden (HU-05)."""
+
     descripcion: str
     tipo: str
     cantidad: int
@@ -32,6 +44,8 @@ class ItemOrden:
 
 @dataclass(frozen=True)
 class LineaCobro:
+    """Una línea del detalle de la cuenta de cobro."""
+
     descripcion: str
     tipo: str
     cantidad: int
@@ -41,52 +55,61 @@ class LineaCobro:
 
 @dataclass(frozen=True)
 class CuentaCobro:
+    """Resultado de generar la cuenta de cobro de una orden."""
+
     codigo_orden: str
-    lineas: tuple
+    lineas: tuple[LineaCobro, ...]
     subtotal_repuestos: int
     subtotal_mano_obra: int
     total: int
 
 
 def generar_cuenta_cobro(codigo_orden: str, items: list[ItemOrden]) -> CuentaCobro:
-    if not re.fullmatch(r"OS-\d{4}", codigo_orden):
-        raise CodigoOrdenInvalidoError("El código de la orden debe tener el formato OS-0000")
+    """Genera la cuenta de cobro de una orden con el detalle de repuestos y mano de obra.
 
-    if len(items) == 0:
-        raise OrdenSinItemsError("La orden no tiene ítems para cobrar")
+    Lanza CodigoOrdenInvalidoError, OrdenSinItemsError o ItemInvalidoError según el contrato.
+    """
+    _validar_codigo_orden(codigo_orden)
+    if not items:
+        raise OrdenSinItemsError(MSG_ORDEN_SIN_ITEMS)
 
-    lineas = []
-    for item in items:
-        if item.cantidad <= 0:
-            raise ItemInvalidoError("La cantidad debe ser mayor que cero")
-        if item.valor_unitario < 0:
-            raise ItemInvalidoError("El valor unitario no puede ser negativo")
-        if item.tipo != "repuesto" and item.tipo != "mano_obra":
-            raise ItemInvalidoError(f"Tipo de ítem no válido: {item.tipo}")
-        lineas.append(
-            LineaCobro(
-                item.descripcion,
-                item.tipo,
-                item.cantidad,
-                item.valor_unitario,
-                item.cantidad * item.valor_unitario,
-            )
-        )
-
-    subtotal_repuestos = 0
-    for linea in lineas:
-        if linea.tipo == "repuesto":
-            subtotal_repuestos += linea.subtotal
-
-    subtotal_mano_obra = 0
-    for linea in lineas:
-        if linea.tipo == "mano_obra":
-            subtotal_mano_obra += linea.subtotal
+    lineas = tuple(_crear_linea(item) for item in items)
+    subtotal_repuestos = _sumar_subtotales(lineas, TIPO_REPUESTO)
+    subtotal_mano_obra = _sumar_subtotales(lineas, TIPO_MANO_OBRA)
 
     return CuentaCobro(
-        codigo_orden,
-        tuple(lineas),
-        subtotal_repuestos,
-        subtotal_mano_obra,
-        subtotal_repuestos + subtotal_mano_obra,
+        codigo_orden=codigo_orden,
+        lineas=lineas,
+        subtotal_repuestos=subtotal_repuestos,
+        subtotal_mano_obra=subtotal_mano_obra,
+        total=subtotal_repuestos + subtotal_mano_obra,
     )
+
+
+def _validar_codigo_orden(codigo_orden: str) -> None:
+    if not PATRON_CODIGO_ORDEN.fullmatch(codigo_orden):
+        raise CodigoOrdenInvalidoError(MSG_CODIGO_INVALIDO)
+
+
+def _validar_item(item: ItemOrden) -> None:
+    if item.cantidad <= 0:
+        raise ItemInvalidoError(MSG_CANTIDAD_INVALIDA)
+    if item.valor_unitario < 0:
+        raise ItemInvalidoError(MSG_VALOR_NEGATIVO)
+    if item.tipo not in TIPOS_VALIDOS:
+        raise ItemInvalidoError(MSG_TIPO_INVALIDO.format(tipo=item.tipo))
+
+
+def _crear_linea(item: ItemOrden) -> LineaCobro:
+    _validar_item(item)
+    return LineaCobro(
+        descripcion=item.descripcion,
+        tipo=item.tipo,
+        cantidad=item.cantidad,
+        valor_unitario=item.valor_unitario,
+        subtotal=item.cantidad * item.valor_unitario,
+    )
+
+
+def _sumar_subtotales(lineas: tuple[LineaCobro, ...], tipo: str) -> int:
+    return sum(linea.subtotal for linea in lineas if linea.tipo == tipo)

@@ -43,7 +43,10 @@ def test_os_0101_detalla_cada_item_con_su_subtotal():
     """HU-06, escenario 1: «con cada ítem detallado»."""
     cuenta = generar_cuenta_cobro("OS-0101", items_os_0101())
 
-    detalle = [(l.descripcion, l.tipo, l.cantidad, l.valor_unitario, l.subtotal) for l in cuenta.lineas]
+    detalle = [
+        (linea.descripcion, linea.tipo, linea.cantidad, linea.valor_unitario, linea.subtotal)
+        for linea in cuenta.lineas
+    ]
     assert detalle == [
         ("kit de arrastre", TIPO_REPUESTO, 1, 140_000, 140_000),
         ("bujía NGK CR7HSA", TIPO_REPUESTO, 1, 18_000, 18_000),
@@ -148,5 +151,7 @@ def test_item_con_tipo_desconocido_lanza_error():
 
 @pytest.mark.parametrize("codigo", ["", "OS-101", "os-0101", "0101", "OS-01011"])
 def test_codigo_de_orden_con_formato_invalido_lanza_error(codigo):
-    with pytest.raises(CodigoOrdenInvalidoError, match="El código de la orden debe tener el formato OS-0000"):
+    with pytest.raises(
+        CodigoOrdenInvalidoError, match="El código de la orden debe tener el formato OS-0000"
+    ):
         generar_cuenta_cobro(codigo, items_os_0101())

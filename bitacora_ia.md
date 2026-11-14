@@ -2,7 +2,7 @@
 
 Proyecto: TallerYa – sistema de órdenes de servicio para un taller de motos
 Estudiante: Jeshua Bejarano Perdomo
-Funcionalidad: HU-06 Generar la cuenta de cobro de una orden
+Funcionalidad: HU-06 Generar la cuenta de cobro de una orden (semana 5) y su revisión de código y seguridad (semana 6)
 Asistente usado: Claude (Anthropic), modo agente (lee archivos, ejecuta `pytest` y hace commits)
 
 ## Entradas
@@ -70,13 +70,60 @@ Asistente usado: Claude (Anthropic), modo agente (lee archivos, ejecuta `pytest`
 - **Verificación:** El README lo deja como supuesto («el total no incluye impuestos») y la prueba del escenario 1 exige `total == 203_000`.
 - **Commit relacionado:** `e9ac41d` Pruebas de la cuenta de cobro HU-06 (en rojo)
 
+## Entradas de la semana 6
+
+### Entrada 8
+
+- **Fecha:** 2026-11-14
+- **Prompt o sugerencia:** Segunda revisión con IA. Con el prompt de revisión de la semana: «Revisa `src/tallerya/cuenta_cobro.py` y `tests/test_cuenta_cobro.py` con estos criterios: corrección frente al contrato del README, validación de entradas, manejo de errores, legibilidad y seguridad (OWASP). Devuelve una tabla con archivo, línea, problema, severidad y corrección sugerida. Separa los problemas seguros, que puedas demostrar con una entrada concreta, de las sospechas.» La IA devolvió 4 problemas seguros (`\d` acepta dígitos Unicode, cantidad y valor aceptan `float` y `bool`, falta validar la descripción, y un código que no es `str` lanza `TypeError`) y 5 sospechas (ReDoS, modificación de la lista recibida, desbordamiento, `items=None` y falta de control de acceso).
+- **Decisión:** Aceptada con cambios
+- **Por qué:** Acepté los 4 seguros porque los reproduje con una entrada concreta. Clasifiqué las 5 sospechas como falsos positivos: el regex no tiene repeticiones anidadas, la función no modifica la lista (hay una prueba), `int` no se desborda en Python, `None` da el error correcto y la función no tiene usuarios. La IA no vio dos problemas fuera de los `.py`: el rango vulnerable de pytest (pip-audit) y el `.gitignore` que bloqueaba `.env.example`.
+- **Verificación:** Un script de reproducción mostró cada entrada aceptada antes de la corrección (por ejemplo, cantidad 0.5 daba total 9000.0) y rechazada después. La clasificación está en la sección 3 de `revision_seguridad.md`.
+- **Commit relacionado:** `52a746c` Informe revision_seguridad.md de la semana 6
+
+### Entrada 9
+
+- **Fecha:** 2026-11-14
+- **Prompt o sugerencia:** Corrección de H-02. La IA propuso validar que `cantidad` y `valor_unitario` sean `int` antes de compararlos con el mínimo, y excluir `bool` aparte, porque `isinstance(True, int)` es `True` en Python.
+- **Decisión:** Aceptada
+- **Por qué:** Es dinero. Con cantidad 0.5 el taller cobraba media bujía, y con `float` volvían los errores de redondeo que la semana 5 había evitado al decidir usar `int` (entrada 3). Sin excluir `bool`, `True` se cobraba como 1 sin que nadie lo notara.
+- **Verificación:** Primero escribí 10 pruebas de abuso y comprobé que fallaban (`10 failed, 18 passed`). Después de la corrección: `28 passed`. `ruff check .` quedó sin avisos.
+- **Commit relacionado:** `c35f6bb` Corrige H-02: cantidad y valor unitario deben ser enteros
+
+### Entrada 10
+
+- **Fecha:** 2026-11-14
+- **Prompt o sugerencia:** Trabajo del agente. Instrucción delimitada: «En una rama `semana6-revision`, configura ruff (E, F, B, S) en `pyproject.toml`, corrige los hallazgos reales de la revisión con un commit por hallazgo, agrega una prueba nueva por cada cambio de comportamiento y no cambies las aserciones de las pruebas existentes.» El agente hizo 13 commits en la rama: linter, dependencias, `.env.example`, H-01 a H-04, refactor, docstrings, demostración, README e informe.
+- **Decisión:** Aceptada con cambios
+- **Por qué:** Revisé el diff antes de integrar (`git diff 34a5b0f..semana6-revision`). En las pruebas existentes solo cambiaron el nombre de la variable `l` y dos saltos de línea, por E741 y E501. Para los dígitos Unicode, en vez de agregar casos a la lista parametrizada existente se creó una prueba nueva, para no modificar una prueba que ya pasaba. Al ver el diff también noté que faltaba un espacio en `MSG_CANTIDAD_NO_ENTERA =` y se corrigió en el commit de los docstrings.
+- **Verificación:** `pytest`: 36 passed. `ruff check .`: All checks passed. `pip-audit -r requirements.txt`: No known vulnerabilities found. La rama se integró a `main` con un merge sin fast-forward, así que en el historial se ven los commits del agente.
+- **Commit relacionado:** de `6fa5ec9` a `52a746c` (rama `semana6-revision`)
+
+### Entrada 11
+
+- **Fecha:** 2026-11-14
+- **Prompt o sugerencia:** Ante la sospecha de falta de control de acceso, se consideró agregar ya un parámetro `usuario` con rol a `generar_cuenta_cobro`.
+- **Decisión:** Rechazada
+- **Por qué:** El incremento no tiene usuarios ni inicio de sesión. Un parámetro de rol sin un sistema que lo respalde daría una falsa sensación de seguridad (quien llama podría pasar cualquier rol) y cambiaría el contrato de la HU-06 sin un requisito que lo pida. Lo dejé en pendientes, con una prueba de abuso planeada para cuando existan los roles.
+- **Verificación:** La sección 4 de `revision_seguridad.md` lo registra con su plan. El contrato de `docs/contrato_hu06.md` mantiene la firma de la semana 5.
+- **Commit relacionado:** `52a746c` Informe revision_seguridad.md de la semana 6
+
+### Entrada 12
+
+- **Fecha:** 2026-11-14
+- **Prompt o sugerencia:** «Escribe borradores de docstrings para las funciones de `cuenta_cobro.py` (qué hacen, qué reciben, qué devuelven y qué errores lanzan) y del README con las ocho secciones de la semana.» También se agregó `python -m tallerya` para que la sección Ejecución tenga un comando que se pueda probar.
+- **Decisión:** Aceptada con cambios
+- **Por qué:** Comparé cada docstring con el código: el de `generar_cuenta_cobro` dice el orden real de las validaciones (código, lista vacía y luego cada ítem) y que `items=None` lanza `OrdenSinItemsError`, que comprobé ejecutándolo. El contrato largo pasó a `docs/contrato_hu06.md` para que el README quedara con sus ocho secciones.
+- **Verificación:** Seguí los comandos del README en una carpeta limpia (clonar, crear el venv, `pip install -r requirements.txt`, `pip install -e .`, `python -m tallerya`, `pytest`). Todos funcionaron y la salida coincide con la del README.
+- **Commit relacionado:** `1ead46d` (docstrings) y `f26214f` (README)
+
 ## Resumen
 
-| Decisión | Cantidad |
-|---|---|
-| Aceptadas | 2 (entradas 1 y 6) |
-| Aceptadas con cambios | 2 (entradas 2 y 5) |
-| Rechazadas | 3 (entradas 3, 4 y 7) |
+| Decisión | Semana 5 | Semana 6 |
+|---|---|---|
+| Aceptadas | 2 (entradas 1 y 6) | 1 (entrada 9) |
+| Aceptadas con cambios | 2 (entradas 2 y 5) | 3 (entradas 8, 10 y 12) |
+| Rechazadas | 3 (entradas 3, 4 y 7) | 1 (entrada 11) |
 
 ## Errores que atraparon las pruebas
 

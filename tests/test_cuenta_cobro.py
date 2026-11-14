@@ -155,3 +155,14 @@ def test_codigo_de_orden_con_formato_invalido_lanza_error(codigo):
         CodigoOrdenInvalidoError, match="El código de la orden debe tener el formato OS-0000"
     ):
         generar_cuenta_cobro(codigo, items_os_0101())
+
+
+# ---------------------------------------------------------------------------
+# Pruebas de abuso (semana 6): entradas manipuladas o mal registradas
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("codigo", ["OS-١٢٣٤", "OS-０１０１"])
+def test_codigo_con_digitos_que_no_son_ascii_lanza_error(codigo):
+    """H-01: \\d de Python acepta dígitos árabes (١٢٣٤) y de ancho completo (０１０１)."""
+    with pytest.raises(CodigoOrdenInvalidoError):
+        generar_cuenta_cobro(codigo, items_os_0101())

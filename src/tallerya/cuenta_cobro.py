@@ -11,7 +11,8 @@ TIPO_REPUESTO = "repuesto"
 TIPO_MANO_OBRA = "mano_obra"
 TIPOS_VALIDOS = (TIPO_REPUESTO, TIPO_MANO_OBRA)
 
-PATRON_CODIGO_ORDEN = re.compile(r"OS-\d{4}")
+# [0-9] y no \d: en Python, \d también acepta dígitos Unicode como «١» o «０».
+PATRON_CODIGO_ORDEN = re.compile(r"OS-[0-9]{4}")
 
 MSG_CODIGO_INVALIDO = "El código de la orden debe tener el formato OS-0000"
 MSG_ORDEN_SIN_ITEMS = "La orden no tiene ítems para cobrar"

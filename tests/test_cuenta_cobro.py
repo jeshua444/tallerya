@@ -195,3 +195,12 @@ def test_item_sin_descripcion_lanza_error(descripcion):
 
     with pytest.raises(ItemInvalidoError, match="La descripción del ítem no puede estar vacía"):
         generar_cuenta_cobro("OS-0101", items)
+
+
+@pytest.mark.parametrize("codigo", [None, 101, b"OS-0101"])
+def test_codigo_que_no_es_texto_lanza_error_del_contrato(codigo):
+    """H-04: antes salía un TypeError interno de re en vez del error del contrato."""
+    with pytest.raises(
+        CodigoOrdenInvalidoError, match="El código de la orden debe tener el formato OS-0000"
+    ):
+        generar_cuenta_cobro(codigo, items_os_0101())

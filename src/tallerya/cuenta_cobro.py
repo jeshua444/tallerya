@@ -91,7 +91,7 @@ def generar_cuenta_cobro(codigo_orden: str, items: list[ItemOrden]) -> CuentaCob
 
 
 def _validar_codigo_orden(codigo_orden: str) -> None:
-    if not PATRON_CODIGO_ORDEN.fullmatch(codigo_orden):
+    if not isinstance(codigo_orden, str) or not PATRON_CODIGO_ORDEN.fullmatch(codigo_orden):
         raise CodigoOrdenInvalidoError(MSG_CODIGO_INVALIDO)
 
 

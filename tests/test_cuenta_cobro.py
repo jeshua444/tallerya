@@ -186,3 +186,12 @@ def test_valor_unitario_que_no_es_entero_lanza_error(valor_unitario):
         ItemInvalidoError, match="El valor unitario debe ser un número entero de pesos"
     ):
         generar_cuenta_cobro("OS-0101", items)
+
+
+@pytest.mark.parametrize("descripcion", ["", "   ", None])
+def test_item_sin_descripcion_lanza_error(descripcion):
+    """H-03: el contrato pide descripción no vacía; sin ella el cliente no sabe qué paga."""
+    items = [ItemOrden(descripcion, TIPO_REPUESTO, 1, 18_000)]
+
+    with pytest.raises(ItemInvalidoError, match="La descripción del ítem no puede estar vacía"):
+        generar_cuenta_cobro("OS-0101", items)

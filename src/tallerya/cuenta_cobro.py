@@ -16,7 +16,9 @@ PATRON_CODIGO_ORDEN = re.compile(r"OS-[0-9]{4}")
 
 MSG_CODIGO_INVALIDO = "El código de la orden debe tener el formato OS-0000"
 MSG_ORDEN_SIN_ITEMS = "La orden no tiene ítems para cobrar"
+MSG_CANTIDAD_NO_ENTERA = "La cantidad debe ser un número entero"
 MSG_CANTIDAD_INVALIDA = "La cantidad debe ser mayor que cero"
+MSG_VALOR_NO_ENTERO = "El valor unitario debe ser un número entero de pesos"
 MSG_VALOR_NEGATIVO = "El valor unitario no puede ser negativo"
 MSG_TIPO_INVALIDO = "Tipo de ítem no válido: {tipo}"
 
@@ -92,9 +94,18 @@ def _validar_codigo_orden(codigo_orden: str) -> None:
         raise CodigoOrdenInvalidoError(MSG_CODIGO_INVALIDO)
 
 
+def _es_entero(valor: object) -> bool:
+    # bool hereda de int (True == 1), por eso se excluye aparte.
+    return isinstance(valor, int) and not isinstance(valor, bool)
+
+
 def _validar_item(item: ItemOrden) -> None:
+    if not _es_entero(item.cantidad):
+        raise ItemInvalidoError(MSG_CANTIDAD_NO_ENTERA)
     if item.cantidad <= 0:
         raise ItemInvalidoError(MSG_CANTIDAD_INVALIDA)
+    if not _es_entero(item.valor_unitario):
+        raise ItemInvalidoError(MSG_VALOR_NO_ENTERO)
     if item.valor_unitario < 0:
         raise ItemInvalidoError(MSG_VALOR_NEGATIVO)
     if item.tipo not in TIPOS_VALIDOS:

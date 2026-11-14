@@ -43,7 +43,10 @@ def test_os_0101_detalla_cada_item_con_su_subtotal():
     """HU-06, escenario 1: «con cada ítem detallado»."""
     cuenta = generar_cuenta_cobro("OS-0101", items_os_0101())
 
-    detalle = [(l.descripcion, l.tipo, l.cantidad, l.valor_unitario, l.subtotal) for l in cuenta.lineas]
+    detalle = [
+        (linea.descripcion, linea.tipo, linea.cantidad, linea.valor_unitario, linea.subtotal)
+        for linea in cuenta.lineas
+    ]
     assert detalle == [
         ("kit de arrastre", TIPO_REPUESTO, 1, 140_000, 140_000),
         ("bujía NGK CR7HSA", TIPO_REPUESTO, 1, 18_000, 18_000),
@@ -148,5 +151,56 @@ def test_item_con_tipo_desconocido_lanza_error():
 
 @pytest.mark.parametrize("codigo", ["", "OS-101", "os-0101", "0101", "OS-01011"])
 def test_codigo_de_orden_con_formato_invalido_lanza_error(codigo):
-    with pytest.raises(CodigoOrdenInvalidoError, match="El código de la orden debe tener el formato OS-0000"):
+    with pytest.raises(
+        CodigoOrdenInvalidoError, match="El código de la orden debe tener el formato OS-0000"
+    ):
+        generar_cuenta_cobro(codigo, items_os_0101())
+
+
+# ---------------------------------------------------------------------------
+# Pruebas de abuso (semana 6): entradas manipuladas o mal registradas
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("codigo", ["OS-١٢٣٤", "OS-０１０１"])
+def test_codigo_con_digitos_que_no_son_ascii_lanza_error(codigo):
+    """H-01: \\d de Python acepta dígitos árabes (١٢٣٤) y de ancho completo (０１０１)."""
+    with pytest.raises(CodigoOrdenInvalidoError):
+        generar_cuenta_cobro(codigo, items_os_0101())
+
+
+@pytest.mark.parametrize("cantidad", [0.5, 1.0, True, "2", None])
+def test_cantidad_que_no_es_entero_lanza_error(cantidad):
+    """H-02: con 0.5 se cobraba la mitad del repuesto; True contaba como 1."""
+    items = [ItemOrden("bujía NGK CR7HSA", TIPO_REPUESTO, cantidad, 18_000)]
+
+    with pytest.raises(ItemInvalidoError, match="La cantidad debe ser un número entero"):
+        generar_cuenta_cobro("OS-0101", items)
+
+
+@pytest.mark.parametrize("valor_unitario", [0.1, 18_000.0, False, "18000", None])
+def test_valor_unitario_que_no_es_entero_lanza_error(valor_unitario):
+    """H-02: con float el total salía 0.30000000000000004 en vez de pesos enteros."""
+    items = [ItemOrden("bujía NGK CR7HSA", TIPO_REPUESTO, 1, valor_unitario)]
+
+    with pytest.raises(
+        ItemInvalidoError, match="El valor unitario debe ser un número entero de pesos"
+    ):
+        generar_cuenta_cobro("OS-0101", items)
+
+
+@pytest.mark.parametrize("descripcion", ["", "   ", None])
+def test_item_sin_descripcion_lanza_error(descripcion):
+    """H-03: el contrato pide descripción no vacía; sin ella el cliente no sabe qué paga."""
+    items = [ItemOrden(descripcion, TIPO_REPUESTO, 1, 18_000)]
+
+    with pytest.raises(ItemInvalidoError, match="La descripción del ítem no puede estar vacía"):
+        generar_cuenta_cobro("OS-0101", items)
+
+
+@pytest.mark.parametrize("codigo", [None, 101, b"OS-0101"])
+def test_codigo_que_no_es_texto_lanza_error_del_contrato(codigo):
+    """H-04: antes salía un TypeError interno de re en vez del error del contrato."""
+    with pytest.raises(
+        CodigoOrdenInvalidoError, match="El código de la orden debe tener el formato OS-0000"
+    ):
         generar_cuenta_cobro(codigo, items_os_0101())

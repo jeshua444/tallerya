@@ -1,127 +1,61 @@
 # TallerYa
 
-Sistema de órdenes de servicio para un taller de motos de barrio («MotoServicio El Pistón», Medellín).
-Permite registrar las motos que ingresan, seguir el estado de cada reparación, cobrar completo lo que se
-usó y avisar al cliente cuando su moto está lista.
+## 1. Qué es
 
-- **Estudiante:** Jeshua Bejarano Perdomo
-- **Seminario:** Inteligencia Artificial Aplicada al Ciclo de Vida del Software
-- **Lenguaje:** Python 3.10 o superior, solo librería estándar. Pruebas con `pytest`.
+TallerYa es un sistema de órdenes de servicio para un taller de motos de barrio («MotoServicio El
+Pistón», Medellín). Su objetivo es registrar las motos que ingresan, seguir el estado de cada
+reparación, cobrar completo lo que se usó y avisar al cliente cuando su moto está lista.
 
-## Estructura del repositorio
+**Incremento actual: HU-06, cuenta de cobro (prioridad Must).** La función
+`generar_cuenta_cobro(codigo_orden, items)` recibe los repuestos y la mano de obra de una orden y
+devuelve el detalle por ítem, los subtotales por tipo y el total en pesos enteros. Así el dueño no
+olvida cobrar repuestos (necesidad N-04). Por ejemplo, la orden OS-0101 con $158.000 en repuestos
+y $45.000 de mano de obra da un total de $203.000.
 
-```
-tallerya/
-├── README.md               ← este archivo (contrato de la funcionalidad)
-├── bitacora_ia.md          ← bitácora de uso de IA de la semana 5
-├── requirements.txt        ← dependencias de desarrollo (pytest)
-├── pytest.ini              ← configuración de pytest
-├── .gitignore
-├── src/
-│   └── tallerya/
-│       ├── __init__.py
-│       └── cuenta_cobro.py ← implementación de HU-06
-└── tests/
-    └── test_cuenta_cobro.py ← pruebas de HU-06
-```
+El contrato completo (qué recibe, qué devuelve, errores, supuestos y casos límite) está en
+[`docs/contrato_hu06.md`](docs/contrato_hu06.md).
 
----
+## 2. Requisitos
 
-## Funcionalidad de la semana 5
+- Python 3.10 o superior.
+- `pip` y `venv` (vienen con Python).
+- Git, para clonar el repositorio.
+- El código solo usa la librería estándar. Para desarrollo se usan `pytest` y `ruff`, con la versión
+  fijada en `requirements.txt`.
+- No necesita variables de entorno. `.env.example` es la plantilla para cuando se necesiten.
 
-### Historia de usuario
+## 3. Instalación
 
-**HU-06 (prioridad Must).** Como dueño del taller, quiero generar la cuenta de cobro de una orden con el
-detalle de repuestos y mano de obra para cobrarle al cliente el valor completo. Necesidad de origen: N-04
-(«Se me olvida cobrar repuestos que puse y eso es plata que pierdo»).
-
-**Criterio de aceptación**
-
-- **Escenario 1: cuenta de cobro.** Dado que la orden OS-0101 tiene repuestos por $158.000 y mano de obra
-  por $45.000, cuando genero la cuenta de cobro, entonces el sistema muestra un total de $203.000 con cada
-  ítem detallado.
-- **Escenario 2 (error): orden sin ítems.** Dado que la orden OS-0104 no tiene repuestos ni mano de obra
-  registrados, cuando intento generar la cuenta de cobro, entonces el sistema muestra «La orden no tiene
-  ítems para cobrar».
-
-### Contrato de la función
-
-```python
-def generar_cuenta_cobro(codigo_orden: str, items: list[ItemOrden]) -> CuentaCobro
+```bash
+git clone <url-del-repositorio> tallerya
+cd tallerya
+python -m venv .venv
+source .venv/bin/activate          # En Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip install -e .
 ```
 
-Módulo: `src/tallerya/cuenta_cobro.py`.
+`pip install -e .` instala el paquete `tallerya` desde `src/` para poder ejecutarlo con `python -m`.
 
-**Qué recibe**
+## 4. Ejecución
 
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `codigo_orden` | `str` | Código de la orden con el formato `OS-` seguido de 4 dígitos, por ejemplo `OS-0101`. |
-| `items` | `list[ItemOrden]` | Ítems registrados en la orden (HU-05), en el orden en que se registraron. |
+```bash
+python -m tallerya
+```
 
-`ItemOrden` es una dataclass inmutable con estos campos:
+Imprime la cuenta de cobro de ejemplo de la orden OS-0101:
 
-| Campo | Tipo | Regla |
-|---|---|---|
-| `descripcion` | `str` | Texto no vacío, por ejemplo `"bujía NGK CR7HSA"`. |
-| `tipo` | `str` | `"repuesto"` o `"mano_obra"` (constantes `TIPO_REPUESTO` y `TIPO_MANO_OBRA`). |
-| `cantidad` | `int` | Mayor que cero. |
-| `valor_unitario` | `int` | Pesos colombianos enteros, mayor o igual a cero. |
+```
+Cuenta de cobro OS-0101
+  kit de arrastre (repuesto) 1 x $140.000 = $140.000
+  bujía NGK CR7HSA (repuesto) 1 x $18.000 = $18.000
+  mano de obra cambio de kit (mano_obra) 1 x $45.000 = $45.000
+Repuestos:    $158.000
+Mano de obra: $45.000
+Total:        $203.000
+```
 
-**Qué devuelve:** un objeto `CuentaCobro` (dataclass inmutable) con:
-
-| Campo | Tipo | Significado |
-|---|---|---|
-| `codigo_orden` | `str` | El mismo código recibido. |
-| `lineas` | `tuple[LineaCobro, ...]` | Una línea por ítem, en el mismo orden de registro. Cada línea tiene `descripcion`, `tipo`, `cantidad`, `valor_unitario` y `subtotal` (`cantidad × valor_unitario`). |
-| `subtotal_repuestos` | `int` | Suma de los subtotales de tipo `"repuesto"`. |
-| `subtotal_mano_obra` | `int` | Suma de los subtotales de tipo `"mano_obra"`. |
-| `total` | `int` | `subtotal_repuestos + subtotal_mano_obra`. |
-
-**Errores (excepciones)**
-
-| Situación | Excepción | Mensaje |
-|---|---|---|
-| La lista de ítems está vacía (escenario 2) | `OrdenSinItemsError` | `La orden no tiene ítems para cobrar` |
-| Un ítem tiene cantidad 0 o negativa | `ItemInvalidoError` | `La cantidad debe ser mayor que cero` |
-| Un ítem tiene valor unitario negativo | `ItemInvalidoError` | `El valor unitario no puede ser negativo` |
-| Un ítem tiene un tipo distinto de `repuesto` o `mano_obra` | `ItemInvalidoError` | `Tipo de ítem no válido: <tipo>` |
-| El código de la orden no tiene el formato `OS-0000` | `CodigoOrdenInvalidoError` | `El código de la orden debe tener el formato OS-0000` |
-
-Las tres excepciones heredan de `ValueError`.
-
-**Supuestos**
-
-- Los valores se manejan en pesos colombianos enteros (`int`). No se usa `float`, para evitar errores de
-  redondeo en el dinero.
-- La función no guarda nada ni envía mensajes. Solo calcula; la orden y sus ítems los entrega quien la llama.
-- La función no modifica la lista que recibe.
-- Un ítem con valor unitario $0 (por ejemplo, una revisión de cortesía o un cambio por garantía) es válido:
-  aparece en el detalle y no suma al total.
-- El IVA y la facturación electrónica ante la DIAN están fuera del alcance (sección 1 del documento de
-  requisitos), así que el total no incluye impuestos.
-
-**Casos límite**
-
-- Orden con un solo ítem: el total es el subtotal de ese ítem y el otro subtotal es 0.
-- Orden con solo repuestos o solo mano de obra: el subtotal del tipo ausente es 0.
-- Ítem con cantidad exactamente 1 (el mínimo válido) y con cantidad 0 (el primer valor inválido).
-- Ítem con valor unitario exactamente 0 (el mínimo válido).
-- El primer y el último ítem registrados conservan su posición en el detalle.
-- Lista vacía: error del escenario 2.
-
-**Ejemplos de entrada y salida**
-
-| # | Entrada | Salida |
-|---|---|---|
-| 1 | `OS-0101` con kit de arrastre (repuesto, 1 × 140.000), bujía (repuesto, 1 × 18.000) y mano de obra (1 × 45.000) | `subtotal_repuestos=158000`, `subtotal_mano_obra=45000`, `total=203000`, 3 líneas |
-| 2 | `OS-0106` con aceite 20W-50 (repuesto, 2 × 25.000) y cambio de aceite (mano de obra, 1 × 15.000) | línea del aceite con `subtotal=50000`; `total=65000` |
-| 3 | `OS-0107` con solo revisión general (mano de obra, 1 × 30.000) | `subtotal_repuestos=0`, `subtotal_mano_obra=30000`, `total=30000` |
-| 4 | `OS-0108` con pastillas de freno (repuesto, 1 × 35.000) y ajuste por garantía (mano de obra, 1 × 0) | 2 líneas, `total=35000` |
-| 5 | `OS-0104` con `[]` | `OrdenSinItemsError("La orden no tiene ítems para cobrar")` |
-| 6 | `OS-0101` con un repuesto de cantidad 0 | `ItemInvalidoError("La cantidad debe ser mayor que cero")` |
-
-Ejemplo de uso:
+Para usar la función desde tu propio código:
 
 ```python
 from tallerya.cuenta_cobro import ItemOrden, generar_cuenta_cobro, TIPO_REPUESTO, TIPO_MANO_OBRA
@@ -134,22 +68,62 @@ cuenta = generar_cuenta_cobro("OS-0101", [
 print(cuenta.total)  # 203000
 ```
 
-### Cómo ejecutar las pruebas
+Si un dato no cumple el contrato, la función lanza una excepción que hereda de `ValueError`
+(`CodigoOrdenInvalidoError`, `OrdenSinItemsError` o `ItemInvalidoError`) con un mensaje claro.
+
+## 5. Pruebas
+
+Desde la raíz del repositorio, con el entorno activado:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate        # En Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pytest
+pytest                          # 36 pruebas (pytest.ini ya agrega src al PYTHONPATH)
+ruff check .                    # linter con reglas E, F, B y S (configurado en pyproject.toml)
+pip install pip-audit && pip-audit -r requirements.txt   # vulnerabilidades en dependencias
 ```
 
-`pytest.ini` ya agrega `src` al `PYTHONPATH`, así que basta con el comando `pytest` desde la raíz del
-repositorio. Para ver el nombre de cada prueba: `pytest -v`.
+Las pruebas están en `tests/`. Incluyen los dos escenarios de la HU-06, casos límite, errores y
+pruebas de abuso con entradas manipuladas (cantidades decimales, dígitos Unicode, ítems sin
+descripción), agregadas en la semana 6.
 
-### Historial de commits de la funcionalidad
+## 6. Estructura
 
-1. Pruebas de la cuenta de cobro HU-06 (en rojo).
-2. Implementación de la cuenta de cobro HU-06 (pruebas en verde).
-3. Refactor de la cuenta de cobro, con el mismo comportamiento.
+```
+tallerya/
+├── README.md                 ← este archivo
+├── docs/contrato_hu06.md     ← contrato de la función de la HU-06
+├── revision_seguridad.md     ← informe de revisión de código y seguridad (semana 6)
+├── bitacora_ia.md            ← bitácora de uso de IA (semanas 5 y 6)
+├── pyproject.toml            ← paquete y configuración de ruff
+├── requirements.txt          ← dependencias de desarrollo con versión fijada
+├── pytest.ini                ← configuración de pytest
+├── .env.example              ← plantilla de variables de entorno (.env no se sube)
+├── .gitignore
+├── LICENSE
+├── src/tallerya/
+│   ├── __init__.py
+│   ├── __main__.py           ← demostración: python -m tallerya
+│   └── cuenta_cobro.py       ← implementación de la HU-06
+└── tests/
+    ├── test_cuenta_cobro.py  ← pruebas de la HU-06 (incluye pruebas de abuso)
+    └── test_main.py          ← pruebas de la demostración
+```
 
-La bitácora de uso de IA está en [`bitacora_ia.md`](bitacora_ia.md).
+## 7. Uso de IA
+
+Se usó Claude (Anthropic) como asistente y agente de código:
+
+- **Semana 5:** propuesta del contrato, pruebas antes de la implementación, implementación y
+  refactor.
+- **Semana 6:** segunda revisión de código y de seguridad, correcciones en la rama
+  `semana6-revision` (un commit por hallazgo) y borradores de los docstrings y de este README.
+
+Cada sugerencia se verificó con las pruebas, el linter o la lectura del código antes de
+aceptarla, y se registró con su decisión (aceptada, con cambios o rechazada) en
+[`bitacora_ia.md`](bitacora_ia.md). Los hallazgos de la IA y su clasificación en reales o falsos
+positivos están en [`revision_seguridad.md`](revision_seguridad.md).
+
+## 8. Autor y licencia
+
+- **Autor:** Jeshua Bejarano Perdomo
+- **Seminario:** Inteligencia Artificial Aplicada al Ciclo de Vida del Software
+- **Licencia:** MIT. Ver [`LICENSE`](LICENSE).

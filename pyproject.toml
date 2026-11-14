@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tallerya"
+version = "0.1.0"
+description = "Órdenes de servicio para un taller de motos: cuenta de cobro (HU-06)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Jeshua Bejarano Perdomo" }]
+dependencies = []  # solo librería estándar
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Configuración del linter (semana 6).
+# Reglas: E (estilo pycodestyle), F (errores de Pyflakes), B (errores probables de
+# flake8-bugbear) y S (seguridad de flake8-bandit).
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# S101: en pytest, `assert` es la forma normal de comprobar un resultado.
+# El aviso aplica al código de producción, donde `python -O` elimina los assert.
+"tests/**" = ["S101"]

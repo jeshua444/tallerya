@@ -1,1 +1,4 @@
-pytest>=8.0
+# Dependencias de desarrollo con versión fijada (revisadas con pip-audit, semana 6).
+# El código de TallerYa solo usa la librería estándar de Python.
+pytest==9.2.0   # pruebas
+ruff==0.17.5    # linter (reglas E, F, B, S en pyproject.toml)

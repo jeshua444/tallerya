@@ -11,6 +11,9 @@ TIPO_REPUESTO = "repuesto"
 TIPO_MANO_OBRA = "mano_obra"
 TIPOS_VALIDOS = (TIPO_REPUESTO, TIPO_MANO_OBRA)
 
+CANTIDAD_MINIMA = 1
+VALOR_UNITARIO_MINIMO = 0  # $0 es válido: revisión de cortesía o cambio por garantía
+
 # [0-9] y no \d: en Python, \d también acepta dígitos Unicode como «١» o «０».
 PATRON_CODIGO_ORDEN = re.compile(r"OS-[0-9]{4}")
 
@@ -100,17 +103,22 @@ def _es_entero(valor: object) -> bool:
     return isinstance(valor, int) and not isinstance(valor, bool)
 
 
+def _validar_entero_minimo(valor: object, minimo: int, msg_no_entero: str, msg_menor: str) -> None:
+    if not _es_entero(valor):
+        raise ItemInvalidoError(msg_no_entero)
+    if valor < minimo:
+        raise ItemInvalidoError(msg_menor)
+
+
 def _validar_item(item: ItemOrden) -> None:
     if not isinstance(item.descripcion, str) or not item.descripcion.strip():
         raise ItemInvalidoError(MSG_DESCRIPCION_VACIA)
-    if not _es_entero(item.cantidad):
-        raise ItemInvalidoError(MSG_CANTIDAD_NO_ENTERA)
-    if item.cantidad <= 0:
-        raise ItemInvalidoError(MSG_CANTIDAD_INVALIDA)
-    if not _es_entero(item.valor_unitario):
-        raise ItemInvalidoError(MSG_VALOR_NO_ENTERO)
-    if item.valor_unitario < 0:
-        raise ItemInvalidoError(MSG_VALOR_NEGATIVO)
+    _validar_entero_minimo(
+        item.cantidad, CANTIDAD_MINIMA, MSG_CANTIDAD_NO_ENTERA, MSG_CANTIDAD_INVALIDA
+    )
+    _validar_entero_minimo(
+        item.valor_unitario, VALOR_UNITARIO_MINIMO, MSG_VALOR_NO_ENTERO, MSG_VALOR_NEGATIVO
+    )
     if item.tipo not in TIPOS_VALIDOS:
         raise ItemInvalidoError(MSG_TIPO_INVALIDO.format(tipo=item.tipo))
 
